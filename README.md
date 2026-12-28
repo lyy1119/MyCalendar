@@ -8,6 +8,8 @@
 
 ---
 
+[开发指南](DEVELOPMENT.md) · [架构与源码索引](docs/architecture/overview.md) · [构建、发布与部署](docs/architecture/deployment.md)
+
 ## 目录
 
 - [功能范围](#功能范围)
@@ -177,12 +179,14 @@ curl -s 'http://127.0.0.1:8080/api/v1/events?range=month&tz=Asia/Shanghai&catego
 
 ## 直接运行二进制
 
-不装 Docker 也能用。每个 release 都附带两个免安装可执行文件，**前端与 SQLite 都已内嵌，不依赖任何运行库**：
+不装 Docker 也能用。每个 Release 都附带四个平台的免安装可执行文件，**前端与 SQLite 都已内嵌，不依赖任何运行库**：
 
 | 文件 | 平台 |
 |---|---|
 | `mycalendar-<版本>-linux-amd64.tar.gz` | Linux x86-64 |
 | `mycalendar-<版本>-windows-amd64.zip` | Windows x86-64 |
+| `mycalendar-<版本>-linux-arm64.tar.gz` | Linux ARM64 |
+| `mycalendar-<版本>-windows-arm64.zip` | Windows ARM64 |
 
 ```bash
 # Linux：解压后直接跑（归档保留了可执行位）
@@ -196,11 +200,11 @@ MYCAL_TZ=Asia/Shanghai MYCAL_DB=/var/lib/mycalendar/data.db ./mycalendar
 
 启动后打开 <http://127.0.0.1:8080/>。几个要点：
 
-- 两个平台的二进制都是静态的：Linux 侧不依赖 libc，Windows 侧不需要任何 DLL。原因是 SQLite 驱动是纯 Go、时区库（`time/tzdata`）内嵌，构建时 `CGO_ENABLED=0`
+- 各平台的二进制都是静态的：Linux 侧不依赖 libc，Windows 侧不需要任何 DLL。原因是 SQLite 驱动是纯 Go、时区库（`time/tzdata`）内嵌，构建时 `CGO_ENABLED=0`
 - 配置全部走环境变量，与容器镜像完全一致（见「配置项」）
 - 数据库默认落在**当前工作目录**的 `mycalendar.db`；建议显式指定 `MYCAL_DB` 到一个专门目录。目录不存在会自动创建
 - **Windows 上没有 `/etc/localtime` 的等价物，请务必显式设置 `MYCAL_TZ`**，否则时区会退回 UTC（Windows 自身能解析具名时区，只是默认值不是你期望的那个）
-- 只构建 x64。需要别的架构就用 `go build` 自己编，或用容器镜像
+- 可执行文件已内嵌网页，无需另外下载 Web Dist。Docker 镜像继续面向 linux/amd64。
 
 ## 配置项
 
@@ -283,6 +287,12 @@ MYCAL_TZ=Asia/Shanghai MYCAL_DB=/var/lib/mycalendar/data.db ./mycalendar
 ## 前端
 
 `web/` 是 React + TypeScript 单页应用，用 **FullCalendar 6** 承担日历渲染。构建产物由 Vite 输出到 `internal/webui/dist/`，再通过 `go:embed` 打进二进制——所以内网部署只需要拷一个文件，也不存在跨域配置。
+
+### 根目录和子路径
+
+同一份程序可直接访问 `/`，也可通过 AuthDock 挂载到 `/app/calendar/`。子域名留空，路径填写 `app/calendar`，上游填写 Go 的监听地址。其他代理应将入口规范到带末尾斜杠的目录，并将整个目录下的请求去掉前缀后交给 Go。分类和回收站使用同级路径 `categories` 和 `trash`，可直接刷新。
+
+默认 API 跟随网页目录。已有单独 API 部署仍可在构建时指定 `VITE_API_BASE`，例如 `https://api.example.org`。普通同源部署无需设置。详见[代理部署](docs/architecture/deployment.md)。
 
 ### 视图与交互
 
@@ -529,48 +539,9 @@ docker compose up -d --build                          # 拉不到就本地编译
 
 ### 镜像发布（CI）
 
-`.github/workflows/release.yml` **只在打 tag 时发版**，推送到 `main` 只跑测试：
+[构建工作流](.github/workflows/build.yml) 在 main 推送、面向 main 的 PR 和手动分支运行时执行检查、构建和归档。可在 Actions 下载四个平台的程序包以及单独的 Web Dist。最近三次构建共用保留名额，每份产物最多保留 14 天，Release 附件不受影响。
 
-| 触发 | 做什么 |
-|---|---|
-| push 到 `main` | `go vet` + `go test` + 前端类型检查与打包。**不打 tag、不算版本号、不发版** |
-| push tag `v1.2.3` | 上面那些 + 构建镜像推 ghcr.io + 构建免安装可执行文件 + 针对该 tag 建 GitHub Release |
-
-**版本号就是 tag 名，由你决定。** workflow 从 `github.ref_name` 里去掉 `v` 取版本号，并要求它形如 `X.Y.Z`；不合格的 tag 直接失败，不会凑一个版本出来。CI **不会自己创建 tag**，所以发布节奏完全由你掌握：
-
-```bash
-# 本地测完、确认没问题再发
-git tag v1.2.0
-git push origin v1.2.0
-
-# 发错了就删了重打（先删 release 再删 tag）
-gh release delete v1.2.0 --yes
-git push origin :refs/tags/v1.2.0
-git tag -d v1.2.0
-```
-
-镜像标签有三种：`<版本号>`（如 `1.2.0`）、`latest`、`sha-<短哈希>`。`latest` 指向最新一次发布。
-
-每个 release 同时附带 Linux 与 Windows 的免安装可执行文件，见[直接运行二进制](#直接运行二进制)。它们与容器镜像用同一份源码、同一次构建产出。
-
-> 版本号由 tag 决定，所以**升主版本意味着打一个新主版本的 tag**；它不会替你改数据库迁移。改大版本时该动的迁移仍然要自己改，见下面「版本与数据迁移」。
-
-部署时用发布出来的镜像即可，不需要在目标机器上编译：
-
-```bash
-docker pull ghcr.io/lyy1119/mycalendar:latest
-docker run -d --name mycalendar -p 8080:8080 -v mycalendar-data:/data \
-  ghcr.io/lyy1119/mycalendar:latest
-```
-
-在另一台机器上 pull 需要先具备该包的读取权限，否则会报 `unauthorized`；拿不到权限时本地构建即可（`make deploy` 会自动走这条路）。
-
-
-用 compose 的话什么都不用改：模板默认就是这个镜像加 `pull_policy: missing`。想强制每次都拉最新，把 `missing` 改成 `always`。
-
-只构建 amd64。要覆盖 Raspberry Pi 或 arm 的 NAS，在 workflow 的 `platforms:` 里加上 `linux/arm64` 即可——能work，只是 Go 编译会在模拟下跑，构建时间翻倍。
-
-> 推 main 不发版，所以要更新这个 `latest` 就得打一个 tag。这是刻意的：镜像动起来的那一刻，必然对应一个你决定发布的版本。
+仅推送指向 main 历史的 `vX.Y.Z` 标签时发布。发布前将同名版本说明放在 `docs/release-notes/`。CI 拼接安装说明，生成 SHA256SUMS.txt，发布四个程序包和 GitHub Release，并将 linux/amd64 镜像推送到 GHCR，保留版本号、latest 和短 SHA 标签。详见[发布与回退](docs/architecture/deployment.md)。
 
 ### 构建时连不上网
 
@@ -715,7 +686,7 @@ curl -s http://127.0.0.1:8080/healthz   # version 字段即 1.2.3
 
 ### 版本号的含义
 
-版本号是 `主.次.补丁`，**完全由你打的 tag 决定**（见「镜像发布（CI）」）。CI 不递增、不猜测，推 main 安静地只跑测试。
+版本号是 `主.次.补丁`，**完全由你打的 tag 决定**（见「镜像发布（CI）」）。CI 不递增、不猜测，推 main 执行测试和构建，不发布。
 
 **规则：只要改动了数据库格式，就必须升主版本号。** 反过来不成立——有时候只是改了 API 也会升主版本，那种情况下**不需要写迁移**。
 
@@ -848,6 +819,7 @@ cd web && npm run build       # 前端构建
 ```
 cmd/mycalendar/          程序入口：配置加载、优雅退出、HTTP 服务装配
 web/                     前端源码（React + TypeScript + FullCalendar）
+  ├── src/paths.ts       挂载目录、页面路径与 API 地址
   ├── src/api.ts         API 客户端（时间一律 Unix 秒，附带浏览器时区）
   ├── src/eventMapping.ts API / FullCalendar / 编辑弹窗三方的字段互转
   ├── src/time.ts        时区与本地时间字符串工具
@@ -861,7 +833,7 @@ internal/api/            HTTP 层：路由、中间件、请求解析、错误�
   ├── categories.go      分类各接口的处理器
   └── help.go            /help 文档的数据结构与 Markdown 渲染
 internal/service/        领域层：校验与规范化（"字段该如何理解"都在这里）
-  └── categories.go      分类的名称/颜色规范化、display 的默认值，以及 -1 名称固定的规则
+  └── categories.go      分类的名称/颜色规范化、display 的默认值，以及默认分类的规则
 internal/store/          SQLite 持久化：增删改查、区间查询
   ├── categories.go      分类表的读写；删分类时把其下日程移回 0
   └── migrate.go         数据库格式版本与按主版本迁移的步骤表（改大版本时改这里）
@@ -883,7 +855,7 @@ internal/apperr/         错误分类（校验错误、参数错误、未找到�
 
 数据库格式版本记在 `meta` 表的 `format_version` 上（`v1.0.0` 之前用的是 `PRAGMA user_version`，现在那个值只是历史遗留，不再读取）。迁移在启动时自动进行，每一步一个事务、与版本号同时提交，因此中途中断只会重来而不会留下半迁移的库。重复启动幂等；若数据库来自更新的版本会拒绝启动。规则与改法见[版本与数据迁移](#版本与数据迁移)。
 
-SQLite 连接使用 WAL 日志模式、`busy_timeout=5000`，并为每个连接启用外键约束（`foreign_keys` 是连接级设置，因此写在 DSN 里以确保连接池中每个连接都生效）——这是"永久移除日程"时能级联清理提醒的前提（"删除"只是改分类，不删行，所以不涉及级联）。
+SQLite 连接使用 WAL 日志模式、`busy_timeout=5000`，并为每个连接启用外键约束（`foreign_keys` 是连接级设置，因此写在 DSN 里以确保连接池中每个连接都生效）——这是"永久移除日程"时能级联清理提醒的前提（"删除"只设置 deleted 标志，不删行，所以不涉及级联）。
 
 ---
 

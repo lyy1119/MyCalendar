@@ -6,6 +6,8 @@
  * "a day" means the same thing to the UI and to the server.
  */
 
+import { apiURL } from './paths'
+
 export interface ApiCategory {
   id: number
   name: string
@@ -112,13 +114,10 @@ export class ApiError extends Error {
   }
 }
 
-/** Same-origin by default, which is how the Go server serves this bundle. */
-const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
-
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${BASE}${path}`, {
+    response = await fetch(apiURL(path), {
       ...init,
       headers: {
         Accept: 'application/json',

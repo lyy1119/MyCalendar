@@ -104,7 +104,7 @@ const placeholderHTML = `<!doctype html>
 <body>
 <main>
   <h1>前端未编译进这个二进制</h1>
-  <p>后端 API 正常可用：<a href="/help">/help</a>、<a href="/api">/api</a>、<a href="/healthz">/healthz</a>。</p>
+  <p>后端 API 正常可用：<a href="./help">/help</a>、<a href="./api">/api</a>、<a href="./healthz">/healthz</a>。</p>
   <p>要带上界面，请先构建前端再重新编译（会自动设置 <code>webui_embedded</code> 构建标签）：</p>
   <pre>make build</pre>
   <p>或者手动执行：</p>
