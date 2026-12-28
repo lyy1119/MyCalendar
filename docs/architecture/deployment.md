@@ -26,11 +26,11 @@ flowchart TD
 
 ## 代理部署与恢复（2026-12-28）
 
-同一构建可直连或挂载在 `/app/calendar`。代理需将该路径及子路径转发给同一 Go 服务，剥离前缀并覆盖客户端传入的 `X-Forwarded-Prefix`，值为 `/app/calendar`。根目录代理应删除此头。保留查询参数和业务请求头。入口有无尾斜杠均可。
+同一构建可直连或挂载在 `/app/calendar`。代理需将该路径及子路径转发给同一 Go 服务，剥离前缀并覆盖客户端传入的 `X-Forwarded-Prefix`，值为 `/app/calendar`。根目录代理应删除此头。保留查询参数和业务请求头。可信前缀生效时入口有无尾斜杠均可。
 
 默认只接受回环地址传来的前缀。若代理通过容器网络或另一台机器连接，请在服务进程设置 `MYCAL_TRUSTED_PROXIES=192.0.2.8`，示例 IP 换成服务端实际看到的代理地址。可用逗号分隔多个 IP 或 CIDR，显式设置会替换默认列表，空值关闭信任。仅添加受控代理，勿信任普通客户端所在的网段。
 
-前缀最多 256 字节，使用斜杠分隔，每段只允许英文字母、数字、点、下划线、波浪号和连字符，不能使用单独的点或双点。缺失、重复、非法或来源不可信时按根目录处理。Go 只在返回入口 HTML 时写入应用目录和资源地址。单独托管 Web Dist 时需由静态服务器完成同样的替换才能支持任意深层链接。
+前缀最多 256 字节，使用斜杠分隔，每段只允许英文字母、数字、点、下划线、波浪号和连字符，不能使用单独的点或双点。缺失、重复、非法或来源不可信时，忽略该头并根据上游路径层级生成相对地址。此时请使用带尾斜杠的入口，例如 `/app/calendar/`。Go 只在返回入口 HTML 时写入应用目录和资源地址。单独托管 Web Dist 时需由静态服务器完成同样的替换才能支持任意深层链接。
 
 检查挂载目录下的 healthz、分类、回收站和浏览器前进后退。
 
@@ -39,3 +39,9 @@ flowchart TD
 ## 构建产物清理
 
 Actions 按构建批次保留最近 3 次产物（含本次），所有分支、标签和 PR 共用名额。单份产物最长保留 14 天，Release 附件不受影响。 `cleanup.yml` 在构建开始和结束时分别检查，按启动时间排序，只删除 `build.yml` 已结束批次的旧产物。并行构建期间可能暂时超过 3 批。
+
+### 跨主机 Docker 排查
+
+旧版 Compose 文件不会自动把项目 `.env` 中的变量传入容器。请在原服务的 `environment` 下添加 `MYCAL_TRUSTED_PROXIES: "${MYCAL_TRUSTED_PROXIES-127.0.0.0/8,::1}"`，保留原来的数据卷。修改后运行 `docker compose up -d --force-recreate mycalendar`。
+
+用 `docker inspect mycalendar --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^MYCAL_TRUSTED_PROXIES='` 核实容器内配置。在浏览器打开 `/app/calendar/`，查看入口响应。可信模式下 app-base 是 `/app/calendar/`，相对模式下是 `./`。两种模式都应从 `/app/calendar/assets/` 加载脚本和样式。

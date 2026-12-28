@@ -70,7 +70,7 @@ docker run -d --name mycalendar \
 
 ## 反向代理
 
-直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认只信任回环地址，跨主机或容器时，在服务端用 `MYCAL_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](docs/architecture/deployment.md)。
+直接访问根目录无需设置。子路径入口建议保留末尾斜杠，以便代理前缀未生效时仍可加载相对资源。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认只信任回环地址，跨主机或容器时，在服务端用 `MYCAL_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](docs/architecture/deployment.md)。
 
 ## 升级与备份
 
