@@ -10,6 +10,9 @@
 | 构建、发布、部署与恢复 | [发布与部署](docs/architecture/deployment.md) |
 | 抽象、职责、依赖决策 | [设计原则](docs/development/principles.md) |
 | 文件组织、测试、提交 | [源码组织与维护](docs/development/coding-standards.md) |
+| 本地开发与验证 | [构建和依赖](docs/development/build.md) · [测试](docs/development/testing.md) |
+| 界面、接口与业务规则 | [前端](docs/architecture/frontend.md) · [API](docs/architecture/api.md) · [日程设计](docs/architecture/calendar.md) |
+| 容器部署与数据库升级 | [Docker](docs/architecture/docker.md) · [迁移](docs/architecture/migrations.md) |
 | Agent 工作方式 | [AGENTS](AGENTS.md) |
 
 ## 从源码运行
@@ -36,4 +39,4 @@ MYCAL_ADDR=127.0.0.1:8080 MYCAL_DB=./dev.db MYCAL_TZ=Asia/Shanghai ./mycalendar
 
 ## 已知边界
 
-不提供账号认证，提醒只存储不推送。数据库仅支持逐个主版本升级，参见[升级说明](README.md#版本与数据迁移)。
+不提供账号认证，提醒只存储不推送。数据库仅支持逐个主版本升级，参见[升级说明](docs/architecture/migrations.md)。

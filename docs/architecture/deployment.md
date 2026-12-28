@@ -1,6 +1,6 @@
 # 构建、发布与部署
 
-[开发指南](../../DEVELOPMENT.md) · [CI 工作流](../../.github/workflows/build.yml)
+[开发指南](../../DEVELOPMENT.md) · [Docker 部署](docker.md) · [CI 工作流](../../.github/workflows/build.yml)
 
 ```mermaid
 flowchart TD
@@ -34,7 +34,7 @@ flowchart TD
 
 检查挂载目录下的 healthz、分类、回收站和浏览器前进后退。
 
-程序读取 [MYCAL 配置](../../README.md#配置项)。容器数据目录为 /data。更新前停止服务并备份 SQLite 文件及其 WAL、SHM 文件。更换程序后核对健康检查和日程数据。回退时停止新程序，保留当前数据副本，再恢复原程序和匹配的备份。数据库格式变化先查阅[迁移规则](../../README.md#版本与数据迁移)。
+程序读取 [MYCAL 配置](../../README.md#配置项)。容器数据目录为 /data。更新前停止服务并备份 SQLite 文件及其 WAL、SHM 文件。更换程序后核对健康检查和日程数据。回退时停止新程序，保留当前数据副本，再恢复原程序和匹配的备份。数据库格式变化先查阅[迁移规则](migrations.md)。
 
 ## 构建产物清理
 
