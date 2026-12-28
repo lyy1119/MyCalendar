@@ -3,15 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script>
-      // A proxy can serve the entry without the final slash. Resolve relative
-      // assets against its directory before parsing links and module scripts.
-      if (!location.pathname.endsWith('/') && !/\/(?:index\.html|categories|trash)$/.test(location.pathname)) {
-        const entry = new URL(location.href)
-        entry.pathname += '/'
-        history.replaceState(history.state, '', entry)
-      }
-    </script>
+    <meta name="app-base" content="./" />
     <!-- Inlined so the app makes no extra request for it. -->
     <link
       rel="icon"

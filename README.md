@@ -290,7 +290,7 @@ MYCAL_TZ=Asia/Shanghai MYCAL_DB=/var/lib/mycalendar/data.db ./mycalendar
 
 ### 根目录和子路径
 
-同一份程序可直接访问 `/`，也可通过 AuthDock 挂载到 `/app/calendar/`。子域名留空，路径填写 `app/calendar`，上游填写 Go 的监听地址。其他代理应将入口规范到带末尾斜杠的目录，并将整个目录下的请求去掉前缀后交给 Go。分类和回收站使用同级路径 `categories` 和 `trash`，可直接刷新。
+直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认只信任回环地址，跨主机或容器时，在服务端用 `MYCAL_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](docs/architecture/deployment.md)。
 
 默认 API 跟随网页目录。已有单独 API 部署仍可在构建时指定 `VITE_API_BASE`，例如 `https://api.example.org`。普通同源部署无需设置。详见[代理部署](docs/architecture/deployment.md)。
 
