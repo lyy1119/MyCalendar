@@ -84,6 +84,8 @@ services:
       # A relative path also works and keeps everything inside the project:
       # - ./data:/data
     environment:
+      # Set the immediate proxy IP in .env for cross-host AuthDock.
+      MYCAL_TRUSTED_PROXIES: "${MYCAL_TRUSTED_PROXIES-127.0.0.0/8,::1}"
       MYCAL_ADDR: ":8080"
       # Inside the container the database always lives here; move the host side
       # by changing the volume above rather than this path.

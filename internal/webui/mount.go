@@ -36,14 +36,25 @@ func trustedProxy(peer string) bool {
 // Only literal, unreserved URL segments are accepted in HTML attributes.
 var mountPath = regexp.MustCompile(`^/[a-zA-Z0-9._~-]+(/[a-zA-Z0-9._~-]+)*$`)
 
+// Relative URLs follow the browser's public path even when a proxy has
+// stripped the mount. Only count directories visible to the upstream.
+// Never interpolate an untrusted header or request path into the HTML.
+func relativeBase(r *http.Request) string {
+	depth := strings.Count(strings.TrimPrefix(r.URL.EscapedPath(), "/"), "/")
+	if depth == 0 {
+		return "./"
+	}
+	return strings.Repeat("../", depth)
+}
+
 func appBase(r *http.Request) string {
 	values := r.Header.Values("X-Forwarded-Prefix")
 	if len(values) != 1 || !trustedProxy(r.RemoteAddr) {
-		return "/"
+		return relativeBase(r)
 	}
 	prefix := strings.TrimSuffix(values[0], "/")
 	if len(prefix) > 256 || !mountPath.MatchString(prefix) || path.Clean(prefix) != prefix {
-		return "/"
+		return relativeBase(r)
 	}
 	return prefix + "/"
 }
