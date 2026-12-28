@@ -8,13 +8,11 @@
 package webui
 
 import (
-	"bytes"
 	"io"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
-	"time"
 )
 
 // Handler returns the handler for the frontend: the real bundle when it was
@@ -44,7 +42,7 @@ func NewSPAHandler(fsys fs.FS) http.Handler {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-		if name == "" || name == "." {
+		if name == "" || name == "." || name == "index.html" {
 			serveIndex(w, r, fsys)
 			return
 		}
@@ -77,8 +75,7 @@ func serveIndex(w http.ResponseWriter, r *http.Request, fsys fs.FS) {
 		http.Error(w, "frontend index.html is missing from this build", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(data))
+	writeIndex(w, r, data)
 }
 
 const placeholderHTML = `<!doctype html>
@@ -104,7 +101,7 @@ const placeholderHTML = `<!doctype html>
 <body>
 <main>
   <h1>前端未编译进这个二进制</h1>
-  <p>后端 API 正常可用：<a href="/help">/help</a>、<a href="/api">/api</a>、<a href="/healthz">/healthz</a>。</p>
+  <p>后端 API 正常可用：<a href="./help">/help</a>、<a href="./api">/api</a>、<a href="./healthz">/healthz</a>。</p>
   <p>要带上界面，请先构建前端再重新编译（会自动设置 <code>webui_embedded</code> 构建标签）：</p>
   <pre>make build</pre>
   <p>或者手动执行：</p>

@@ -13,6 +13,7 @@ import {
   type ApiEvent,
 } from './api'
 import { draftForRange, draftFromEvent, type EventDraft } from './eventMapping'
+import { appPath } from './paths'
 import { BROWSER_TZ } from './time'
 import { readEditUnlocked, readHideCanceled, saveEditUnlocked, saveHideCanceled } from './theme'
 import { CalendarPane } from './components/CalendarPane'
@@ -25,7 +26,7 @@ import { TrashPage } from './components/TrashPage'
 const TOAST_MS = 2600
 
 /**
- * The two pages this app has.
+ * The three pages this app has.
  *
  * They are real paths rather than local state so that a refresh stays put and
  * the browser's back button works; the Go server serves the same shell for any
@@ -34,8 +35,8 @@ const TOAST_MS = 2600
 type Route = 'calendar' | 'categories' | 'trash'
 
 function readRoute(): Route {
-  if (window.location.pathname.startsWith('/categories')) return 'categories'
-  if (window.location.pathname.startsWith('/trash')) return 'trash'
+  if (window.location.pathname === appPath('categories')) return 'categories'
+  if (window.location.pathname === appPath('trash')) return 'trash'
   return 'calendar'
 }
 
@@ -152,7 +153,7 @@ export default function App() {
   }, [])
 
   const navigate = useCallback((next: Route) => {
-    const path = next === 'categories' ? '/categories' : next === 'trash' ? '/trash' : '/'
+    const path = appPath(next === 'calendar' ? '' : next)
     if (window.location.pathname !== path) window.history.pushState({ route: next }, '', path)
     setRoute(next)
   }, [])

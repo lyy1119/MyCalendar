@@ -1,0 +1,63 @@
+package webui
+
+import (
+	"net/http"
+	"net/netip"
+	"os"
+	"path"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Trust the immediate TCP peer only. The proxy must overwrite client headers.
+func trustedProxy(peer string) bool {
+	addr, err := netip.ParseAddrPort(peer)
+	if err != nil {
+		return false
+	}
+	ip := addr.Addr().Unmap()
+	list, set := os.LookupEnv("MYCAL_TRUSTED_PROXIES")
+	if !set {
+		return ip.IsLoopback()
+	}
+	for entry := range strings.SplitSeq(list, ",") {
+		entry = strings.TrimSpace(entry)
+		if p, err := netip.ParsePrefix(entry); err == nil && p.Contains(ip) {
+			return true
+		}
+		if a, err := netip.ParseAddr(entry); err == nil && a.Unmap() == ip {
+			return true
+		}
+	}
+	return false
+}
+
+// Only literal, unreserved URL segments are accepted in HTML attributes.
+var mountPath = regexp.MustCompile(`^/[a-zA-Z0-9._~-]+(/[a-zA-Z0-9._~-]+)*$`)
+
+func appBase(r *http.Request) string {
+	values := r.Header.Values("X-Forwarded-Prefix")
+	if len(values) != 1 || !trustedProxy(r.RemoteAddr) {
+		return "/"
+	}
+	prefix := strings.TrimSuffix(values[0], "/")
+	if len(prefix) > 256 || !mountPath.MatchString(prefix) || path.Clean(prefix) != prefix {
+		return "/"
+	}
+	return prefix + "/"
+}
+
+// Rewrite only the relative attributes emitted by Vite, before the browser
+// can preload scripts and styles. Never modify the shared static files.
+func writeIndex(w http.ResponseWriter, r *http.Request, data []byte) {
+	base := appBase(r)
+	html := strings.NewReplacer(
+		`name="app-base" content="./"`, `name="app-base" content="`+base+`"`,
+		` src="./`, ` src="`+base,
+		` href="./`, ` href="`+base,
+	).Replace(string(data))
+	w.Header().Add("Vary", "X-Forwarded-Prefix")
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeContent(w, r, "index.html", time.Time{}, strings.NewReader(html))
+}

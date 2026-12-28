@@ -17,7 +17,8 @@
  */
 import { chromium } from 'playwright'
 
-const BASE = process.env.BASE ?? 'http://127.0.0.1:8080'
+const BASE = (process.env.BASE ?? 'http://127.0.0.1:8080').replace(/\/+$/, '')
+const mount = new URL(BASE + '/').pathname
 const TZ = process.env.TZID ?? 'Asia/Shanghai'
 const results = []
 let failures = 0
@@ -1091,7 +1092,7 @@ try {
   // delete lives, and it searches by field.
   await page.locator('.mc-sidebar .mc-trash-link').click()
   await page.waitForSelector('.mc-page.mc-trash', { timeout: 5000 })
-  check('the trash has a page of its own', new URL(page.url()).pathname === '/trash', page.url())
+  check('the trash has a page of its own', new URL(page.url()).pathname === mount + 'trash', page.url())
   check('the trash lists what was moved there', (await page.locator('.mc-trash__row').count()) >= 1)
   check(
     'trash rows are uniformly tall and the list is capped',
@@ -1160,14 +1161,14 @@ try {
 
   await page.locator('.mc-page .mc-btn--ghost').click()
   await page.waitForSelector('.mc-calendar .fc-timegrid-col', { timeout: 5000 })
-  check('back from the trash returns to the calendar', new URL(page.url()).pathname === '/', page.url())
+  check('back from the trash returns to the calendar', new URL(page.url()).pathname === mount, page.url())
 
   // ------------------------------------------------------- category page
   // The gear opens a page of its own (a real path, so a refresh stays there),
   // not a dialog.
   await page.locator('.mc-sidebar .mc-gear-btn').click()
   await page.waitForSelector('.mc-page', { timeout: 5000 })
-  check('the gear opens a page', new URL(page.url()).pathname === '/categories', page.url())
+  check('the gear opens a page', new URL(page.url()).pathname === mount + 'categories', page.url())
   const rows = await page.locator('.mc-page .mc-cats__row').count()
   check('the page lists the categories', rows >= 2, `rows=${rows}`)
   check(
@@ -1185,7 +1186,7 @@ try {
 
   await page.locator('.mc-page .mc-btn--ghost').click()
   await page.waitForSelector('.mc-calendar .fc-timegrid-col', { timeout: 5000 })
-  check('back returns to the calendar', new URL(page.url()).pathname === '/', page.url())
+  check('back returns to the calendar', new URL(page.url()).pathname === mount, page.url())
 
   check('no console errors during the whole run', consoleErrors.length === 0, consoleErrors.join(' | '))
 
