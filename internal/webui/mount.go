@@ -10,17 +10,18 @@ import (
 	"time"
 )
 
-// Trust the immediate TCP peer only. The proxy must overwrite client headers.
-func trustedProxy(peer string) bool {
+// This policy applies only to URL generation, never to client identity.
+// An explicit allowlist checks the TCP peer, not X-Forwarded-For.
+func allowsMountPrefix(peer string) bool {
+	list, set := os.LookupEnv("MYCAL_TRUSTED_PROXIES")
+	if !set || strings.TrimSpace(list) == "*" {
+		return true
+	}
 	addr, err := netip.ParseAddrPort(peer)
 	if err != nil {
 		return false
 	}
 	ip := addr.Addr().Unmap()
-	list, set := os.LookupEnv("MYCAL_TRUSTED_PROXIES")
-	if !set {
-		return ip.IsLoopback()
-	}
 	for entry := range strings.SplitSeq(list, ",") {
 		entry = strings.TrimSpace(entry)
 		if p, err := netip.ParsePrefix(entry); err == nil && p.Contains(ip) {
@@ -49,7 +50,7 @@ func relativeBase(r *http.Request) string {
 
 func appBase(r *http.Request) string {
 	values := r.Header.Values("X-Forwarded-Prefix")
-	if len(values) != 1 || !trustedProxy(r.RemoteAddr) {
+	if len(values) != 1 || !allowsMountPrefix(r.RemoteAddr) {
 		return relativeBase(r)
 	}
 	prefix := strings.TrimSuffix(values[0], "/")

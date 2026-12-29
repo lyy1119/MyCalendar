@@ -6,7 +6,7 @@
 
 ## 根目录和子路径
 
-直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认只信任回环地址，跨主机或容器时，在服务端用 `MYCAL_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](deployment.md)。
+直接访问根目录无需设置。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认接受任意来源的合法挂载前缀，可通过 `MYCAL_TRUSTED_PROXIES` 限制来源，详见[部署说明](deployment.md)。
 
 默认 API 跟随网页目录。已有单独 API 部署仍可在构建时指定 `VITE_API_BASE`，例如 `https://api.example.org`。普通同源部署无需设置。详见[代理部署](deployment.md)。
 
