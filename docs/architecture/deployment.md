@@ -9,11 +9,13 @@ flowchart TD
   Test --> Build["平台构建"]
   Guard --> Web["Web Dist"]
   Web --> Build
+  Build --> OCI["验证双架构 OCI 镜像"]
+  OCI --> Art
   Build --> Art["归档 Actions 产物"]
   Art --> Tag{"合法标签 push?"}
   Tag -->|否| End["仅保留产物"]
   Tag -->|是| Release["生成发布说明、校验和与 Release"]
-  Release --> Image["GHCR linux/amd64"]
+  Release --> Image["GHCR linux/amd64 + linux/arm64"]
 ```
 
 ## 产物与发布（2026-12-28）
@@ -22,7 +24,7 @@ flowchart TD
 
 - Node 24 运行 npm ci、可选测试、TypeScript 和 Vite。输出目录为 `internal/webui/dist`。四个构建任务下载同一次 Web Dist 并以 `webui_embedded` 标签编译 `./cmd/mycalendar`。
 - Linux 和 Windows 各有 amd64 与 arm64 两个包。Linux tar.gz 内为权限 0755 的 mycalendar，Windows ZIP 内为 mycalendar.exe。下载单个系统包即可运行。
-- 发布任务读取 `docs/release-notes/vX.Y.Z.md` 和安装模板，未写版本说明时会警告。发布四个归档及 SHA256SUMS.txt，并使用现有 Dockerfile 从同一提交构建 GHCR 镜像。仅发布任务有 contents 和 packages 写权限。无自动生产部署。
+- 发布任务读取 `docs/release-notes/vX.Y.Z.md` 和安装模板，未写版本说明时会警告。发布四个程序包、mycalendar.oci.tar 及 SHA256SUMS.txt。Dockerfile 的 packaged 阶段复用两个 Linux 程序包，校验镜像索引后上传 docker-multiarch 产物，发布时直接将同一镜像的全部架构复制至 GHCR。仅发布任务有 contents 和 packages 写权限。无自动生产部署。
 
 ## 代理部署与恢复（2026-12-28）
 
