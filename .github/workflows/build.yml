@@ -138,8 +138,53 @@ jobs:
           path: packages/*
           retention-days: 14
           if-no-files-found: error
-  release:
+  docker:
+    name: Docker multi-arch (linux/amd64 + linux/arm64)
     needs: [check-ref, build]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check-ref.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pkg-*-linux-*
+          merge-multiple: true
+          path: packages
+      - name: Prepare embedded Linux binaries
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            mkdir -p "context/$arch"
+            tar -xzf "packages/$PROJECT_NAME-$VERSION-linux-$arch.tar.gz" -C "context/$arch" mycalendar
+            mv "context/$arch/mycalendar" "context/$arch/app"
+            test -x "context/$arch/app"
+          done
+      - uses: docker/setup-buildx-action@v4
+      - name: Build multi-platform OCI image
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx build --target packaged --platform linux/amd64,linux/arm64 \
+            --provenance=false \
+            --tag "$image:$VERSION" --output type=oci,dest=mycalendar.oci.tar \
+            -f Dockerfile context
+      - name: Verify both platforms in the image index
+        run: |
+          mkdir layout
+          tar -xf mycalendar.oci.tar -C layout
+          python scripts/ci/check_index.py layout
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docker-multiarch-${{ needs.check-ref.outputs.version }}
+          path: mycalendar.oci.tar
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    needs: [check-ref, build, docker]
     if: needs.check-ref.outputs.release == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -158,18 +203,16 @@ jobs:
           pattern: pkg-*
           merge-multiple: true
           path: artifacts
+      - uses: actions/download-artifact@v8
+        with:
+          name: docker-multiarch-${{ needs.check-ref.outputs.version }}
+          path: artifacts
       - name: Generate checksums
         working-directory: artifacts
         run: |
           set -euo pipefail
           sha256sum -- * > ../SHA256SUMS.txt
           mv ../SHA256SUMS.txt .
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/metadata-action@v6
         id: meta
         with:
@@ -178,16 +221,25 @@ jobs:
             type=raw,value=${{ needs.check-ref.outputs.version }}
             type=raw,value=latest
             type=sha,format=short
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ needs.check-ref.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Publish the verified OCI archive to GHCR
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          printf '%s' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          mkdir layout
+          tar -xf artifacts/mycalendar.oci.tar -C layout
+          python scripts/ci/check_index.py layout
+          while IFS= read -r tag; do
+            if [[ -n "$tag" ]]; then
+              skopeo copy --all oci:layout "docker://$tag"
+            fi
+          done <<< "$TAGS"
       - uses: softprops/action-gh-release@v3
         with:
           name: ${{ github.ref_name }}

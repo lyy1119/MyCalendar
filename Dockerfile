@@ -98,9 +98,7 @@ RUN if grep -qa 'ld-linux\|ld-musl\|/lib/ld-' /out/mycalendar; then \
     fi
 
 # --------------------------------------------------------------- runtime
-FROM scratch
-
-COPY --from=api /out/mycalendar /mycalendar
+FROM scratch AS runtime
 
 # Sensible defaults for an intranet deployment. A scratch image has no
 # /etc/localtime, so without MYCAL_TZ the server timezone would be UTC.
@@ -117,3 +115,12 @@ WORKDIR /
 EXPOSE 8080
 
 ENTRYPOINT ["/mycalendar"]
+
+# BuildKit can skip the source stages when CI supplies embedded binaries.
+FROM runtime AS packaged
+ARG TARGETARCH
+COPY --chmod=755 ${TARGETARCH}/app /mycalendar
+
+# Keep the source build as the default for local Docker and Compose users.
+FROM runtime AS final
+COPY --from=api /out/mycalendar /mycalendar

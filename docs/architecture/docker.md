@@ -62,9 +62,9 @@ docker compose up -d --build                          # 拉不到就本地编译
 
 ### 镜像发布（CI）
 
-[构建工作流](../../.github/workflows/build.yml) 在 main 推送、面向 main 的 PR 和手动分支运行时执行检查、构建和归档。可在 Actions 下载四个平台的程序包以及单独的 Web Dist。最近三次构建共用保留名额，每份产物最多保留 14 天，Release 附件不受影响。
+[构建工作流](../../.github/workflows/build.yml) 在 main 推送、面向 main 的 PR 和手动分支运行时执行检查、构建和归档。可在 Actions 下载四个平台的程序包、Web Dist 和双架构 OCI 归档。最近三次构建共用保留名额，每份产物最多保留 14 天，Release 附件不受影响。
 
-仅推送指向 main 历史的 `vX.Y.Z` 标签时发布。发布前将同名版本说明放在 `docs/release-notes/`。CI 拼接安装说明，生成 SHA256SUMS.txt，发布四个程序包和 GitHub Release，并将 linux/amd64 镜像推送到 GHCR，保留版本号、latest 和短 SHA 标签。详见[发布与回退](deployment.md)。
+仅推送指向 main 历史的 `vX.Y.Z` 标签时发布。发布前将同名版本说明放在 `docs/release-notes/`。CI 拼接安装说明，生成 SHA256SUMS.txt，发布四个程序包、双架构 OCI 归档和 GitHub Release，并将 linux/amd64 和 linux/arm64 双架构镜像推送到 GHCR，保留版本号、latest 和短 SHA 标签。详见[发布与回退](deployment.md)。
 
 ### 构建时连不上网
 

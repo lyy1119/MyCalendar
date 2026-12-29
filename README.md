@@ -39,7 +39,7 @@ $env:MYCAL_TZ = "Asia/Shanghai"
 
 ### Docker
 
-发布镜像面向 Linux amd64。用命名卷保存数据，重建容器时复用同一个卷。
+镜像支持 Linux amd64 和 arm64。Actions 的 `docker-multiarch-<版本>` 和 Release 的 `mycalendar.oci.tar` 均包含两个架构。用命名卷保存数据，重建容器时复用同一个卷。
 
 ```sh
 docker run -d --name mycalendar \
