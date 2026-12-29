@@ -63,14 +63,14 @@ docker run -d --name mycalendar \
 | `MYCAL_WEEK_START` | `monday` | `range=week` 的起始日，`monday` 或 `sunday`。**只影响 API**：前端自己按 `from`/`to` 取数，日历固定以周一为一周之首，所以改这个变量不会把界面变成周日开头。 |
 | `MYCAL_CORS_ORIGINS` | `*` | 允许的跨域来源，逗号分隔；`*` 表示任意来源。 |
 | `MYCAL_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`。 |
-| `MYCAL_TRUSTED_PROXIES` | 回环地址 | 允许提供挂载前缀的代理 IP 或 CIDR，多个值用逗号分隔。 |
+| `MYCAL_TRUSTED_PROXIES` | `*` | 默认接受所有来源的合法前缀。可指定 IP 或 CIDR，多个值用逗号分隔。显式留空禁用该请求头。 |
 | `MYCAL_TRUST_PROXY` | `false` | 预留开关，不控制挂载前缀。 |
 
 启动日志会显示数据库的绝对路径。首次运行自动创建目录和数据库。临时验证可使用 `MYCAL_DB=:memory:`，退出后数据消失。
 
 ## 反向代理
 
-直接访问根目录无需设置。子路径入口建议保留末尾斜杠，以便代理前缀未生效时仍可加载相对资源。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认只信任回环地址，跨主机或容器时，在服务端用 `MYCAL_TRUSTED_PROXIES` 指定直接连接的代理 IP 或 CIDR，详见[部署说明](docs/architecture/deployment.md)。
+直接访问根目录无需设置。子路径入口建议保留末尾斜杠，以便代理前缀未生效时仍可加载相对资源。通过 AuthDock 挂载到 `/app/calendar/` 时，将子域名留空，路径填写 `app/calendar`。AuthDock 剥离前缀并设置 `X-Forwarded-Prefix: /app/calendar`。默认接受任意来源的合法挂载前缀，可通过 `MYCAL_TRUSTED_PROXIES` 限制来源，详见[部署说明](docs/architecture/deployment.md)。
 
 ## 升级与备份
 

@@ -3,6 +3,7 @@ package webui
 import (
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -72,5 +73,34 @@ func TestCrossHostAssetResolution(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestMountPrefixPolicy(t *testing.T) {
+	const key = "MYCAL_TRUSTED_PROXIES"
+	// Setenv restores the original environment after testing an unset key.
+	t.Setenv(key, "")
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "/", nil)
+	req.RemoteAddr = "192.0.2.50:443"
+	req.Header.Set("X-Forwarded-For", "192.0.2.8")
+	check := func(prefix, want string) {
+		t.Helper()
+		req.Header.Set("X-Forwarded-Prefix", prefix)
+		if got := appBase(req); got != want {
+			t.Fatalf("prefix %q: got %q, want %q", prefix, got, want)
+		}
+	}
+	check("/app/calendar", "/app/calendar/")
+	for _, bad := range []string{"//other.host", "/x/../y", "/x%2fy", "https://other.host", "/a?b", "/" + strings.Repeat("a", 256)} {
+		check(bad, "./")
+	}
+	for _, tc := range []struct{ policy, want string }{
+		{"*", "/app/calendar/"}, {"", "./"}, {"192.0.2.8", "./"}, {"invalid", "./"}, {"192.0.2.0/24", "/app/calendar/"},
+	} {
+		t.Setenv(key, tc.policy)
+		check("/app/calendar", tc.want)
 	}
 }
